@@ -1,5 +1,5 @@
 {
-  "overrideDefaultCompaction": true,
+  "overrideDefaultCompaction": false,
   "debug": false,
   "extraction": {
     "references": {
@@ -20,5 +20,9 @@
       "extraTaskVerbs": [],
       "extraScopeChangeWords": []
     }
-  }
+  },
+  "smartKeepTail": true,
+  "skipForProviders": [],
+  "skipCustomTypes": [],
+  "trackCommands": []
 }

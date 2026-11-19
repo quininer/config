@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.5.2",
+  "lastChangelogVersion": "1.8.0",
   "defaultTools": [
     "+codemode"
   ],
@@ -13,9 +13,5 @@
       ]
     }
   ],
-  "hideThinkingBlock": true,
-  "treeFilterMode": "no-tools",
-  "branchSummary": {
-    "skipPrompt": true
-  }
+  "hideThinkingBlock": true
 }
