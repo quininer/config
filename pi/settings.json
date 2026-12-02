@@ -4,15 +4,18 @@
     "+codemode"
   ],
   "packages": [
-    "npm:pi-vcc",
+    "npm:pi-vcc-codemode",
     "npm:pi-simple-background-tasks",
     {
       "source": "git:gitea.angry.im/PeterCxy/pi-extensions",
-      "extensions": ["bash-enforce-timeout/index.ts"]
+      "extensions": [
+        "bash-enforce-timeout/index.ts"
+      ]
     }
   ],
   "hideThinkingBlock": true,
-  "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-vcc\",\"scope\":\"user\"}": "0.4.1"
+  "treeFilterMode": "no-tools",
+  "branchSummary": {
+    "skipPrompt": true
   }
 }
