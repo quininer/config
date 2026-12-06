@@ -177,7 +177,7 @@ function analyzeShell(input: string, options: AnalysisOptions = {}): Analysis {
 	};
 
 	for (let i = 0; i < text.length; i++) {
-		const c = text[i];
+		const c = text.charAt(i);
 
 		if (quote === "single") {
 			if (c === "'") quote = "none";
@@ -399,7 +399,7 @@ function describeFindings(findings: Finding[]): string {
 /** True when only whitespace (or a closing `)`) follows, so a separator is trailing. */
 function isTrailing(text: string, from: number): boolean {
 	for (let i = from; i < text.length; i++) {
-		const c = text[i];
+		const c = text.charAt(i);
 		if (/\s/.test(c)) continue;
 		// A comment makes the rest of the line irrelevant; `)` and `;` close something.
 		if (c === "#") return true;
@@ -414,7 +414,7 @@ function matchParen(text: string, open: number): number {
 	let depth = 0;
 	let quote: "none" | "single" | "double" = "none";
 	for (let i = open; i < text.length; i++) {
-		const c = text[i];
+		const c = text.charAt(i);
 		if (quote === "single") {
 			if (c === "'") quote = "none";
 			continue;
@@ -448,14 +448,14 @@ function matchParen(text: string, open: number): number {
 function* nestedShellArgs(text: string): Generator<{ shell: string; code: string }> {
 	SHELL_C_RE.lastIndex = 0;
 	for (const match of text.matchAll(SHELL_C_RE)) {
-		const shell = match[1];
+		const shell = match[1] ?? "";
 		let i = (match.index ?? 0) + match[0].length;
 		while (i < text.length && (text[i] === " " || text[i] === "\t")) i++;
 		const quote = text[i];
 		if (quote !== "'" && quote !== '"') continue;
 		let code = "";
 		for (i++; i < text.length; i++) {
-			const c = text[i];
+			const c = text.charAt(i);
 			if (c === "\\" && quote === '"') {
 				code += text[i + 1] ?? "";
 				i++;
