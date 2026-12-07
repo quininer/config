@@ -25,9 +25,16 @@ import {
 	type ExtensionToolContext,
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
-import { Container, Markdown, Text, type OverlayHandle, type OverlayOptions } from "@earendil-works/pi-tui";
+import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { FULLSCREEN_MARGINS, itemPrefix, SubagentManager } from "./manager-ui.ts";
+import {
+	itemPrefix,
+	type SubagentActions,
+	type SubagentDetailResult,
+	SubagentDetailView,
+	type SubagentListResult,
+	SubagentListView,
+} from "./manager-ui.ts";
 import {
 	canResume,
 	deliverMessage,
@@ -643,61 +650,47 @@ export default function subagentRpcExtension(pi: ExtensionAPI): void {
 		}
 
 		const store = ensureRegistry(ctx);
-		let manager: SubagentManager | undefined;
-		let handle: OverlayHandle | undefined;
-		let fullscreen = false;
-
-		const normalOptions: OverlayOptions = {
-			anchor: "top-right",
-			width: 112,
-			minWidth: 62,
-			margin: { top: 1, left: 1, right: 1 },
+		const actions: SubagentActions = {
+			getAgents: () => store.list(),
+			send: (id, text) => deliver(store, id, text),
+			resume: (id, text) => store.resume(id, text),
+			interrupt: (id) => store.interrupt(id),
+			remove: (id) => {
+				const target = store.resolve(id);
+				if (target) store.dropRecord(target.id);
+			},
+			showPaths: (agent) => {
+				ctx.ui.notify(`${agent.id}\ntranscript: ${agent.transcriptPath}`, "info");
+			},
 		};
-		const fullscreenOptions = (): OverlayOptions => ({
-			anchor: "top-left",
-			width: "100%",
-			maxHeight: Math.max(1, (process.stdout.rows ?? 30) - FULLSCREEN_MARGINS.top - FULLSCREEN_MARGINS.bottom),
-			margin: FULLSCREEN_MARGINS,
-		});
-		const resolveOptions = (): OverlayOptions => (fullscreen ? fullscreenOptions() : normalOptions);
 
-		void ctx.ui
-			.custom<string | undefined>((tui, theme, _keybindings, finish) => {
-				const done = () => {
-					// Detach the visible overlay immediately, then release ctx.ui.custom().
-					handle?.hide();
-					finish(undefined);
-				};
-				manager = new SubagentManager(tui, theme, done, {
-					...(initialId ? { initialId } : {}),
-					getAgents: () => store.list(),
-					send: (id, text) => deliver(store, id, text),
-					resume: (id, text) => store.resume(id, text),
-					interrupt: (id) => store.interrupt(id),
-					kill: (id) => store.kill(id),
-					remove: (id) => {
-						const target = store.resolve(id);
-						if (target) store.dropRecord(target.id);
-					},
-					showPaths: (agent) => {
-						ctx.ui.notify(`${agent.id}\ntranscript: ${agent.transcriptPath}`, "info");
-					},
-					onFullscreenToggle: (next) => {
-						fullscreen = next;
-						// Pi bakes overlay options at creation, so re-present with fresh options.
-						handle?.hide();
-						handle = tui.showOverlay(manager!, resolveOptions());
-					},
-				});
-				return manager;
-			}, {
-				overlay: true,
-				overlayOptions: resolveOptions,
-				onHandle: (created) => {
-					handle = created;
-				},
-			})
-			.catch((error: unknown) => ctx.ui.notify(`subagent view failed: ${String(error)}`, "error"));
+		// navi.ts pattern: an inline list resolves with the id to open, then a
+		// fullscreen overlay shows the record; loop until the view is closed.
+		void (async () => {
+			let pendingId = initialId;
+			try {
+				while (true) {
+					if (pendingId) {
+						const id = pendingId;
+						pendingId = undefined;
+						const result = await ctx.ui.custom<SubagentDetailResult>((tui, theme, _keybindings, done) =>
+							new SubagentDetailView(tui, theme, done, actions, id), {
+							overlay: true,
+							overlayOptions: { width: "100%", maxHeight: "100%", anchor: "top-left", margin: 0 },
+						});
+						if (result === "closed") return;
+						continue;
+					}
+					const selection = await ctx.ui.custom<SubagentListResult>((tui, theme, _keybindings, done) =>
+						new SubagentListView(tui, theme, done, actions),
+					);
+					if (selection === "quit") return;
+					pendingId = selection;
+				}
+			} catch (error: unknown) {
+				ctx.ui.notify(`subagent view failed: ${String(error)}`, "error");
+			}
+		})();
 	}
 
 	function listOrEmpty(): string {

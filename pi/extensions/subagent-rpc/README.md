@@ -115,52 +115,56 @@ a `sub` label, then one flag per state.
 
 ### List keys
 
-A row is `status · name · id · ro · elapsed · activity · ↻ · cost · context`, and
+The list is an inline view (it replaces the editor) drawn as a thin bordered
+panel; inside it is navi-style: flat rows, dim footer. A row is
+`status · name · id · ro · elapsed · activity · ↻ · cost · context`, and
 the name absorbs whatever columns are left so nothing else gets cut off.
 
 | Key | Action |
 | --- | --- |
-| `↑`/`↓`, `PgUp`/`PgDn` | select |
+| `k`/`j` or `↑`/`↓` | select |
 | `Enter` | open detail |
-| `k` | interrupt selected |
+| `s` | interrupt selected |
 | `R` | resume a failed/aborted task |
 | `d` | drop the record (the child keeps running until it settles) |
 | `c` | show the transcript path |
 | `h` | include finished subagents |
-| `f` | toggle fullscreen |
 | `x` / `Esc` | close |
 
 ### Detail keys
 
-The detail view is four pages, so a record is readable instead of summarized:
+`Enter` opens the record in a **fullscreen overlay** (again navi-style: flat
+lines, dim title and help line, Markdown-rendered text). The body is four
+pages, so a record is readable instead of summarized:
 
 | Key | Page |
 | --- | --- |
-| `t` | **activity log** — every recorded item, newest at the bottom |
+| `t` | **activity log** — the whole transcript in full, the way navi renders a conversation: the instruction first, then every recorded item, newest at the bottom |
 | `i` | **overview** — the whole record: state, child/model/cwd/tools/sandbox, usage, output, problems, plus pointers to the task, the reply and the transcript |
-| `p` | **instruction** — the task text exactly as sent |
-| `o` | **reply** — the whole final answer plus the stderr tail |
+| `p` | **instruction** — the task text exactly as sent, rendered as Markdown |
+| `o` | **reply** — the whole final answer as Markdown, plus the stderr tail |
 | `Tab` | cycle the four pages |
-| `↑`/`↓`, `PgUp`/`PgDn` | scroll the current page |
+| `k`/`j`, `d`/`u`, `b`/`f`, `Home`/`End` | scroll the current page |
 | `r` | follow the activity log again (scrolling away pauses it, and a line at the bottom says where you stopped) |
-| `w` | wrap ⇄ truncate |
 | `m` | message this subagent (continues the task if it stopped early) |
 | `R` | resume a failed/aborted task |
-| `k` | interrupt |
-| `d` | drop the record |
-| `←` | back to the list |
+| `s` | interrupt |
+| `D` | drop the record |
+| `c` | show the transcript path |
+| `Esc` / `←` / `q` | back to the list |
+| `x` | close the view |
 
 Above the pages, three or four header lines carry the state that matters at a
 glance: status, `▌ typing` / `⇄ 1 queued` / `⚑ 1 dialog` / `↻ resumable`, id, pid,
 elapsed, the task in one line, and usage · model · cost. On a narrow terminal the
 parts that do not fit are dropped instead of chopped in half.
 
-In the activity log every line starts with its time since start (`+4m02s`) and a
-kind marker (`❯` tool call, `↳` tool result, `▎` assistant text, `→` what you
-sent, `⇄` queue, `⚑` dialog, `·` system, `✗` error), with wrapped lines indented
-under their item. Assistant text is previewed — three lines, then
-`… N more lines - o reads the reply` — because one long answer used to push the
-whole log off screen.
+The activity log renders nothing summarized: each item gets a meta line —
+kind marker and label (`❯ tool call`, `↳ tool result`, `▎ assistant`, `→ what
+you sent`, `⇄ queue`, `⚑ dialog`, `·` system, `✗` error) plus its time since
+start (`+4m02s`) — then the item **in full**: assistant text as Markdown,
+everything else wrapped, so a long answer is readable in place instead of
+being collapsed into a preview.
 
 ## Transcripts
 
@@ -221,7 +225,7 @@ even though the pi packages do not resolve — ignore its `not a dependency` and
 implicit-`any` noise and read the rest.
 
 Layout changes in the view are reviewable without a live child: render
-`SubagentManager` against fake `Subagent` records and print the lines with the
+`SubagentListView` / `SubagentDetailView` against fake `Subagent` records and print the lines with the
 ANSI stripped (`stripTerminalSequences`) — one screen per view, at a wide and a
 narrow width, plus the footer text from `statusLineParts`. Wrapping, column
 budgets and the empty states are exactly what that catches.
