@@ -90,7 +90,7 @@ export const DEFAULT_RESUME_TEXT =
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 export const WAKE_TEXT_LIMIT = 4_000;
 
-export type ActivityKind = "system" | "turn" | "text" | "tool" | "result" | "queue" | "ui" | "input" | "error";
+export type ActivityKind = "system" | "turn" | "text" | "thinking" | "tool" | "result" | "queue" | "ui" | "input" | "error";
 
 export interface ActivityItem {
 	id: number;
@@ -98,6 +98,8 @@ export interface ActivityItem {
 	kind: ActivityKind;
 	text: string;
 	toolName?: string;
+	/** A thinking block that is still streaming; `message_end` finalizes it. */
+	live?: boolean;
 }
 
 export interface Subagent {
@@ -685,10 +687,13 @@ export class SubagentRegistry {
 				break;
 			case "message_update":
 				this.markTyping(subagent);
+				this.trackThinking(subagent, event.assistantMessageEvent);
 				break;
 			case "agent_end":
 				subagent.streaming = false;
 				subagent.typing = false;
+				// A run that ended mid-thought leaves no streamer to finalize the block.
+				for (const item of subagent.items) item.live = false;
 				break;
 			case "agent_settled":
 				subagent.streaming = false;
@@ -732,8 +737,20 @@ export class SubagentRegistry {
 			}
 
 			let text = "";
+			let thinking = "";
 			for (const part of Array.isArray(message.content) ? message.content : []) {
 				if (part?.type === "text" && typeof part.text === "string") text += part.text;
+				else if (part?.type === "thinking" && typeof part.thinking === "string") thinking += part.thinking;
+			}
+			// The authoritative thinking text settles the live block the deltas built.
+			if (thinking.trim()) {
+				const last = subagent.items[subagent.items.length - 1];
+				if (last?.kind === "thinking" && last.live) {
+					last.text = thinking.trim();
+					last.live = false;
+				} else {
+					this.push(subagent, "thinking", thinking.trim());
+				}
 			}
 			if (text.trim()) {
 				subagent.lastAssistantText = text;
@@ -757,6 +774,39 @@ export class SubagentRegistry {
 		const text = chunks.join(" ").replace(/\s+/g, " ").trim();
 		if (!text) return "";
 		return ellipsize(text, 160);
+	}
+
+	/**
+	 * Live thinking while a message streams: the wire carries deltas only, so
+	 * accumulate them into one live item that `message_end` finalizes with the
+	 * authoritative text (redacted thinking may skip the deltas entirely).
+	 */
+	private trackThinking(subagent: Subagent, delta: RpcRecord | undefined): void {
+		if (!delta || typeof delta !== "object") return;
+		const type = delta.type;
+		if (type !== "thinking_start" && type !== "thinking_delta" && type !== "thinking_end") return;
+		subagent.lastActivityAt = Date.now();
+
+		if (type === "thinking_start") {
+			subagent.items.push({ id: ++this.itemIds, time: Date.now(), kind: "thinking", text: "", live: true });
+			return;
+		}
+		const last = subagent.items[subagent.items.length - 1];
+		if (type === "thinking_delta") {
+			const text = typeof delta.delta === "string" ? delta.delta : "";
+			if (!text) return;
+			if (last?.kind === "thinking" && last.live) last.text += text;
+			else subagent.items.push({ id: ++this.itemIds, time: Date.now(), kind: "thinking", text, live: true });
+			return;
+		}
+
+		const content = typeof delta.content === "string" ? delta.content : "";
+		if (last?.kind === "thinking" && last.live) {
+			last.text = content.trim() || last.text;
+			last.live = false;
+		} else if (content.trim()) {
+			this.push(subagent, "thinking", content.trim());
+		}
 	}
 
 	private markTyping(subagent: Subagent): void {

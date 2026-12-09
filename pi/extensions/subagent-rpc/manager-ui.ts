@@ -83,6 +83,7 @@ const ITEM_LABEL: Record<ActivityItem["kind"], string> = {
 	system: "system",
 	turn: "turn",
 	text: "assistant",
+	thinking: "thinking",
 	tool: "tool call",
 	result: "tool result",
 	queue: "queued",
@@ -100,6 +101,8 @@ export function itemPrefix(kind: ActivityItem["kind"]): { marker: string; tone: 
 			return { marker: "—", tone: "muted" };
 		case "text":
 			return { marker: "▎", tone: "accent" };
+		case "thinking":
+			return { marker: "◌", tone: "muted" };
 		case "tool":
 			return { marker: "❯", tone: "accent" };
 		case "result":
@@ -623,13 +626,16 @@ export class SubagentDetailView extends SubagentView {
 		for (const item of agent.items) {
 			const { marker, tone } = itemPrefix(item.kind);
 			const elapsed = `+${formatDuration(Math.max(0, item.time - agent.startedAt))}`;
-			lines.push(`${this.theme.fg(tone, `${marker} ${ITEM_LABEL[item.kind]}`)}${this.theme.fg("muted", `  ${elapsed}`)}`);
+			const live = item.live ? " ▌" : "";
+			lines.push(`${this.theme.fg(tone, `${marker} ${ITEM_LABEL[item.kind]}${live}`)}${this.theme.fg("muted", `  ${elapsed}`)}`);
 			const content = item.text.trim();
 			if (content) {
 				if (item.kind === "text") {
 					lines.push(...this.markdownLines(content, width));
 				} else {
-					for (const line of wrapTextWithAnsi(this.theme.fg(tone, content), Math.max(1, width - 1))) {
+					// Thinking is raw reasoning, not authored text: dim, never Markdown.
+					const bodyTone = item.kind === "thinking" ? "dim" : tone;
+					for (const line of wrapTextWithAnsi(this.theme.fg(bodyTone, content), Math.max(1, width - 1))) {
 						lines.push(` ${line}`);
 					}
 				}

@@ -160,11 +160,12 @@ elapsed, the task in one line, and usage · model · cost. On a narrow terminal 
 parts that do not fit are dropped instead of chopped in half.
 
 The activity log renders nothing summarized: each item gets a meta line —
-kind marker and label (`❯ tool call`, `↳ tool result`, `▎ assistant`, `→ what
-you sent`, `⇄ queue`, `⚑ dialog`, `·` system, `✗` error) plus its time since
-start (`+4m02s`) — then the item **in full**: assistant text as Markdown,
-everything else wrapped, so a long answer is readable in place instead of
-being collapsed into a preview.
+kind marker and label (`❯ tool call`, `↳ tool result`, `▎ assistant`, `◌
+thinking`, `→ what you sent`, `⇄ queue`, `⚑ dialog`, `·` system, `✗` error)
+plus its time since start (`+4m02s`) — then the item **in full**: assistant
+text as Markdown, thinking dimmed (a block that is still streaming shows a
+`▌` and grows live), everything else wrapped, so a long answer is readable in
+place instead of being collapsed into a preview.
 
 ## Transcripts
 
